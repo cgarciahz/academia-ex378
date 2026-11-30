@@ -50,12 +50,7 @@ public interface LabClient { ... }
 ```
 Ver ejemplo completo y probado en [`ejercicios-resueltos/simulacion-de-examenes/ex378-simulacro-3/`](ejercicios-resueltos/simulacion-de-examenes/ex378-simulacro-3/src/main/java/com/redhat/clinic/CustomHeadersFactory.java).
 
-### 3. Sobre `application.properties` en el examen
-> **Importante:** En el examen real normalmente **NO modificas `application.properties`** (ya viene preconfigurado).
-> Sin embargo, **siempre debes leerlo primero** para copiar exactamente:
-> - El `configKey` de `quarkus.rest-client.<configKey>.url`
-> - El **nombre del canal** (NO el nombre del tópico de Kafka) en `mp.messaging.incoming/outgoing.<canal>` para evitar el error `has no downstream`
-> - Las claves de `@ConfigProperty`, `mp.jwt.verify.issuer` y `quarkus.otel.service.name`.
+
 
 ### 4. Micrometer `Counter` con descripción + tags y Reactive Messaging (Termostato)
 - **Descripción real (`# HELP` en Prometheus) + 2 tags:** `Counter.builder("...").description("...").tags("k1", "v1", "k2", "v2").register(registry).increment();`
