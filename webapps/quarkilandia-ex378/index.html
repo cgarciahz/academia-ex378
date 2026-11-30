@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quarkilandia — El Parque Mágico de las Anotaciones EX378</title>
+  <meta name="description" content="Juego infantil interactivo para memorizar anotaciones, configuraciones, extensiones y trampas de los simulacros EX378 de Quarkus." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=JetBrains+Mono:wght@500;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand" id="brandHomeBtn" title="Volver al Mapa de Quarkilandia">
+        <svg class="brand-logo" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Mascota Quarky">
+          <!-- Cute baby dragon/fox explorer Quarky -->
+          <circle cx="60" cy="64" r="46" fill="#38BDF8" stroke="#0284C7" stroke-width="5"/>
+          <!-- Ears -->
+          <polygon points="24,38 38,14 48,36" fill="#38BDF8" stroke="#0284C7" stroke-width="4" stroke-linejoin="round"/>
+          <polygon points="96,38 82,14 72,36" fill="#38BDF8" stroke="#0284C7" stroke-width="4" stroke-linejoin="round"/>
+          <!-- Red Hat explorer cap -->
+          <ellipse cx="60" cy="30" rx="34" ry="10" fill="#E11D48" stroke="#881337" stroke-width="3.5"/>
+          <path d="M36 28 C38 12, 82 12, 84 28 Z" fill="#FB7185" stroke="#881337" stroke-width="3.5"/>
+          <rect x="40" y="22" width="40" height="5" rx="2.5" fill="#1E293B"/>
+          <!-- Belly / Face highlight -->
+          <ellipse cx="60" cy="76" rx="30" ry="24" fill="#FFFDF4"/>
+          <!-- Big happy eyes -->
+          <circle cx="44" cy="56" r="8" fill="#1E293B"/>
+          <circle cx="76" cy="56" r="8" fill="#1E293B"/>
+          <circle cx="46" cy="53" r="3" fill="#FFF"/>
+          <circle cx="78" cy="53" r="3" fill="#FFF"/>
+          <!-- Rosy cheeks -->
+          <ellipse cx="32" cy="65" rx="6" ry="4" fill="#FDA4AF"/>
+          <ellipse cx="88" cy="65" rx="6" ry="4" fill="#FDA4AF"/>
+          <!-- Smile -->
+          <path d="M49 67 Q60 77 71 67" stroke="#1E293B" stroke-width="4" stroke-linecap="round" fill="none"/>
+          <!-- Magic @ badge -->
+          <circle cx="60" cy="88" r="11" fill="#FACC15" stroke="#CA8A04" stroke-width="3"/>
+          <text x="60" y="93" text-anchor="middle" font-family="Fredoka, sans-serif" font-weight="700" font-size="14" fill="#422006">@</text>
+        </svg>
+        <div>
+          <h1 class="brand-title">Quarkilandia</h1>
+          <p class="brand-sub">Parque Mágico EX378 • Simulacros 1, 2 y Smart Parks</p>
+        </div>
+      </div>
+
+      <div class="hud-pills">
+        <span class="pill pill-level" id="hudLevel">🌟 Nivel 1</span>
+        <span class="pill pill-xp" id="hudXp">⚡ 0 XP</span>
+        <span class="pill pill-stars" id="hudStickers">🏅 0/10 Stickers</span>
+        <button class="btn-toy btn-white btn-sm" id="soundToggleBtn" type="button" title="Activar o silenciar sonidos">🔊 Sonido</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <nav class="mode-nav" aria-label="Modos de juego">
+      <button class="mode-tab active" data-mode="home" type="button">
+        <span class="tab-emoji">🗺️</span>
+        <span class="tab-label">Mapa del Parque</span>
+      </button>
+      <button class="mode-tab" data-mode="memory" type="button">
+        <span class="tab-emoji">🃏</span>
+        <span class="tab-label">Parejas Mágicas</span>
+      </button>
+      <button class="mode-tab" data-mode="builder" type="button">
+        <span class="tab-emoji">🧩</span>
+        <span class="tab-label">Arma el Código</span>
+      </button>
+      <button class="mode-tab" data-mode="bughunt" type="button">
+        <span class="tab-emoji">🐛</span>
+        <span class="tab-label">Atrapa al Bicho</span>
+      </button>
+      <button class="mode-tab" data-mode="quiz" type="button">
+        <span class="tab-emoji">🚀</span>
+        <span class="tab-label">Carrera Relámpago</span>
+      </button>
+      <button class="mode-tab" data-mode="album" type="button">
+        <span class="tab-emoji">📖</span>
+        <span class="tab-label">Cuentos y Stickers</span>
+      </button>
+      <button class="mode-tab" data-mode="podcast" type="button">
+        <span class="tab-emoji">🎙️</span>
+        <span class="tab-label">Radio Podcast</span>
+      </button>
+    </nav>
+
+    <section id="appRoot"></section>
+  </main>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
