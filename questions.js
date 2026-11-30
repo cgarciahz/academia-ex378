@@ -6568,6 +6568,93 @@ public Response create(Book b) { ... }`,
     correct: 0,
     explanation: "`@OpenAPIDefinition(info = @Info(title = \"...\", version = \"...\"))` define los metadatos globales de la API y `@Tag(name = \"...\")` agrupa los endpoints en la UI.",
     kidTip: "Global = `@OpenAPIDefinition(info = @Info(...))`. Agrupar endpoints = `@Tag(name = \"...\")`."
+  },
+  {
+    id: "micro-exam-builder-desc",
+    module: "micrometer",
+    category: "code",
+    question: "Quieres registrar programáticamente un Counter con `MeterRegistry` que tenga una **descripción real** (visible en `# HELP` de Prometheus) y **2 tags** (`zone=north`, `unit=celsius`). ¿Cuál es la forma correcta?",
+    code: `// Necesitamos # HELP real + 2 tags con MeterRegistry`,
+    options: [
+      "Counter.builder(\"thermostat.alerts\").description(\"Alerts fired\").tags(\"zone\", \"north\", \"unit\", \"celsius\").register(registry).increment();",
+      "registry.counter(\"thermostat.alerts\", \"description\", \"Alerts fired\", \"zone\", \"north\").increment();",
+      "registry.counter(\"thermostat.alerts\", Tags.of(\"zone\", \"north\", \"unit\")).increment();",
+      "Counter.create(\"thermostat.alerts\", \"Alerts fired\").increment();"
+    ],
+    correct: 0,
+    explanation: "`Counter.builder(...).description(...).tags(...).register(registry)` agrega la descripción real en `# HELP` de Prometheus y acepta pares clave-valor de tags. Pasar `\"description\"` en `registry.counter(...)` o `Tags.of(...)` solo crea una etiqueta más (aunque aparezca así en algunos ejemplos de DO378).",
+    kidTip: "Descripción real en `# HELP` = `Counter.builder(...).description(...).tags(...).register(registry)`."
+  },
+  {
+    id: "micro-exam-tags-of",
+    module: "micrometer",
+    category: "debug",
+    question: "Tu código con `Tags.of(...)` no compila o lanza `IllegalArgumentException` al pasar 2 tags a `registry.counter(...)`. ¿Cuál de estas llamadas SÍ es válida y evita los 4 errores típicos de `Tags.of`?",
+    code: `// Import correcto: io.micrometer.core.instrument.Tags`,
+    options: [
+      "registry.counter(\"alerts.count\", Tags.of(\"room\", roomName, \"level\", String.valueOf(level))).increment();",
+      "registry.counter(\"alerts.count\", tags.of(\"room\", roomName, \"level\", level)).increment();",
+      "registry.counter(\"alerts.count\", Tags.of(\"room\", roomName, \"level\")).increment();",
+      "registry.counter(\"alerts.count\", Tags.of(\"room\", 101)).increment();"
+    ],
+    correct: 0,
+    explanation: "Con `Tags.of(...)` debes revisar 4 reglas: 1) Mayúscula inicial (`Tags`), 2) Import `io.micrometer.core.instrument.Tags`, 3) Todos los argumentos deben ser `String`, y 4) Número par de argumentos (clave-valor). Alternativa sin `Tags.of`: `registry.counter(\"alerts.count\", \"k1\", \"v1\", \"k2\", \"v2\")`.",
+    kidTip: "`Tags.of`: Mayúscula, paquete `io.micrometer.core.instrument`, solo `String` y número par."
+  },
+  {
+    id: "kafka-exam-no-downstream",
+    module: "messaging",
+    category: "debug",
+    question: "Al arrancar tu microservicio de Reactive Messaging sin modificar `application.properties`, Quarkus falla con el error: `The outgoing channel '...' has no downstream`. ¿Cuál es la causa más común?",
+    code: `// application.properties ya tiene:
+// mp.messaging.outgoing.thermostat-alerts.connector=smallrye-kafka
+// mp.messaging.outgoing.thermostat-alerts.topic=alerts-topic`,
+    options: [
+      "Usaste el nombre del tópico de Kafka ('alerts-topic') en @Outgoing/@Channel en lugar del nombre del canal ('thermostat-alerts'), o dejaste un @Channel/Emitter sobrante",
+      "Falta agregar @Transactional en el método @Outgoing",
+      "No se puede usar @Outgoing sin un Emitter inyectado en la misma clase",
+      "Kafka requiere que el canal de salida tenga exactamente el mismo nombre que el canal de entrada"
+    ],
+    correct: 0,
+    explanation: "El error `has no downstream` ocurre cuando declaras un `@Outgoing` o `@Channel` cuyo nombre NO coincide con ningún canal configurado en `mp.messaging.outgoing.<canal>` (por ejemplo al escribir el nombre del topic en vez del canal, o al dejar un `Emitter` sin usar).",
+    kidTip: "`has no downstream` = nombre de canal equivocado (pusiste el topic) o un `@Channel`/`Emitter` sobrante."
+  },
+  {
+    id: "kafka-exam-thermostat-pattern",
+    module: "messaging",
+    category: "code",
+    question: "Tienes un método de termostato que recibe `TemperatureReading`, evalúa varios `if / else if` y hace `return` de un objeto `Alert` (o `return null` si la temperatura está en rango normal). No devuelve `CompletionStage<Void>` ni recibe `Message<T>`. ¿Qué anotaciones debes colocar?",
+    code: `public Alert process(TemperatureReading reading) {
+    if (reading.celsius >= 30) return new Alert("COOL");
+    if (reading.celsius <= 15) return new Alert("HEAT");
+    return null;
+}`,
+    options: [
+      "@ApplicationScoped en la clase, y @Incoming(\"readings-in\") + @Outgoing(\"alerts-out\") en el método",
+      "@Incoming(\"readings-in\") + inyectar @Channel(\"alerts-out\") Emitter<Alert> y llamar message.ack()",
+      "Solo @Incoming(\"readings-in\") sin @Outgoing, porque SmallRye detecta el return automáticamente",
+      "No hacen falta anotaciones si los nombres de los canales están en application.properties"
+    ],
+    correct: 0,
+    explanation: "Cuando un método recibe el payload directo y retorna el objeto de salida en sus `if/else`, es un **procesador directo**: usa `@ApplicationScoped` + `@Incoming` + `@Outgoing`. Retornar `null` filtra/descarta el evento sin emitir nada al canal de salida.",
+    kidTip: "Método con `return objeto` / `return null` = `@ApplicationScoped` + `@Incoming` + `@Outgoing` (sin `Emitter` ni `ack()`)."
+  },
+  {
+    id: "kafka-exam-message-ack",
+    module: "messaging",
+    category: "code",
+    question: "Si decides consumir un canal envolviendo el payload en `Message<UserEvent>` (como en `consumeUserWasCreatedEvents` del manual DO378), ¿qué firma y confirmación debes usar?",
+    code: `@Incoming("users-in")
+// ¿Qué debe retornar y cómo confirma el mensaje?`,
+    options: [
+      "Retornar CompletionStage<Void> y finalizar con return message.ack();",
+      "Retornar void; SmallRye siempre hace ack() automático aunque recibas Message<T>",
+      "Retornar UserEvent y llamar message.commit();",
+      "Retornar Uni<Boolean> con true para confirmar"
+    ],
+    correct: 0,
+    explanation: "Al recibir `Message<T>` en un método `@Incoming`, asumes control manual del reconocimiento: el método debe devolver `CompletionStage<Void>` y llamar a `return message.ack();`.",
+    kidTip: "`Message<T>` => `CompletionStage<Void>` + `return message.ack();`."
   }
 );
 

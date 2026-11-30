@@ -445,7 +445,9 @@ public class DatabaseReadinessCheck implements HealthCheck {
       { name: "@Inject MeterRegistry registry", desc: "El registro central de Micrometer para crear contadores, timers y gauges por código." },
       { name: "@Counted(value = \"...\")", desc: "Anotación rápida para contar cuántas veces se invoca un método." },
       { name: "@Timed(value = \"...\")", desc: "Anotación rápida para medir el tiempo de ejecución de un método." },
-      { name: "registry.counter(\"nombre\").increment()", desc: "Incrementa en +1 un contador programático." },
+      { name: "registry.counter(\"nombre\").increment()", desc: "Incrementa en +1 un contador programático. Acepta tags como varargs (\"k1\",\"v1\",\"k2\",\"v2\") o Tags.of(...)." },
+      { name: "Counter.builder(\"nombre\").description(\"...\").tags(...).register(registry)", desc: "Crea un Counter con descripción real en '# HELP' de Prometheus y múltiples tags." },
+      { name: "@Counted(value = \"...\", description = \"...\", extraTags = {\"k1\",\"v1\"})", desc: "Anotación declarativa con descripción real y pares clave-valor en extraTags." },
       { name: "registry.timer(\"nombre\").wrap(supplier).get()", desc: "Envuelve y cronometra la ejecución de una función." },
       { name: "registry.gauge(\"nombre\", Tags, obj, Clase::metodo)", desc: "Registra un medidor de estado actual (se suele registrar en el constructor o @PostConstruct)." }
     ],
@@ -482,17 +484,40 @@ public class ParksResource {
       {
         title: "2. Métricas Declarativas con @Counted y @Timed",
         code: `@GET
-@Path("/ custom")
-@Counted(value = "expenses.get.counter", description = "Count of GET calls")
+@Path("/custom")
+@Counted(value = "expenses.get.counter", description = "Count of GET calls", extraTags = {"region", "latam", "type", "public"})
 @Timed(value = "expenses.get.timer", description = "Time taken by GET calls")
 public List<Expense> getAll() {
     return service.list();
 }`
+      },
+      {
+        title: "3. Counter con Descripción y 2 Tags: Counter.builder vs registry.counter vs Tags.of (¡Examen real!)",
+        code: `import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Tags;
+
+// A. Descripción REAL (aparece en '# HELP' de Prometheus) + 2 tags:
+Counter.builder("orders.processed.count")
+    .description("Total processed orders")
+    .tags("region", "latam", "channel", "web")
+    .register(registry)
+    .increment();
+
+// B. Con registry.counter() pasando 2 tags sin Tags.of (4 Strings seguidos):
+registry.counter("orders.processed.count", "region", "latam", "channel", "web").increment();
+
+// C. Con Tags.of(...) (también admite pasar "description" como un tag más, estilo manual DO378):
+registry.counter("orders.processed.count",
+    Tags.of("region", "latam", "description", "Total processed orders")
+).increment();`
       }
     ],
     examTraps: [
       "Cuando consultas '/q/metrics' en formato Prometheus, Micrometer transforma los puntos '.' en guiones bajos '_' y agrega '_total' a los contadores (ej. 'parks.list.counter' aparece como 'parks_list_counter_total'). ¡Pero en tu código Java debes escribir el nombre con puntos exactamente como te lo pida el examen!",
-      "En registry.timer(\"...\").wrap(...), no olvides llamar a .get() al final (si es un Supplier) o .run() (si es un Runnable), o el código dentro del wrap ¡nunca se ejecutará!"
+      "En registry.timer(\"...\").wrap(...), no olvides llamar a .get() al final (si es un Supplier) o .run() (si es un Runnable), o el código dentro del wrap ¡nunca se ejecutará!",
+      "¡4 errores típicos con Tags.of(...)!: 1) Escribirlo en minúscula ('tags.of'), 2) Import incorrecto (debe ser io.micrometer.core.instrument.Tags), 3) Pasar valores que no sean String (ej. un int sin String.valueOf), 4) Pasar un número impar de argumentos. Alternativa segura: pasar los 4 Strings directo a registry.counter(\"nombre\", \"k1\", \"v1\", \"k2\", \"v2\").",
+      "Diferencia clave en descripción: Counter.builder(...).description(\"...\").register(registry) crea la descripción real en la línea '# HELP' de Prometheus; en cambio, pasar \"description\" dentro de Tags.of(...) (como aparece en algunos ejemplos del manual DO378) la agrega como una etiqueta (tag) más."
     ]
   },
   {
@@ -610,14 +635,15 @@ public void updatePark(Park park) { ... }`
     keyAnnotations: [
       { name: "@Channel(\"canal-salida\") Emitter<T>", desc: "Permite enviar mensajes a un canal reactivo desde código imperativo (como un POST REST)." },
       { name: "@Incoming(\"canal-entrada\")", desc: "Método que escucha y consume cada mensaje que llega al canal." },
-      { name: "@Outgoing(\"canal-salida\")", desc: "Método que produce o reenvía el valor retornado hacia un canal de salida." },
+      { name: "@Outgoing(\"canal-salida\")", desc: "Método que produce o reenvía el valor retornado hacia un canal de salida. Combinado con @Incoming forma un procesador directo." },
+      { name: "CompletionStage<Void> + Message<T> (message.ack())", desc: "Si recibes Message<T> en @Incoming, DEBES retornar CompletionStage<Void> y confirmar manualmente con return message.ack()." },
       { name: "@Blocking + @Transactional", desc: "¡CRÍTICO! Si tu consumidor @Incoming guarda datos en BD con Panache clásico, necesita AMBAS anotaciones." },
       { name: "ObjectMapperSerializer / ObjectMapperDeserializer<T>", desc: "Convierten tus objetos Java a JSON al enviarlos a Kafka y viceversa al recibirlos." }
     ],
     codeSnippets: [
       {
         title: "1. Enviar con Emitter, Procesar con @Incoming y Deserializar JSON",
-        code: `// A. Enviar desde un recurso o servicio:
+        code: `// A. Enviar desde un recurso o servicio (patrón reactive-review / sendEventNotifications):
 @Inject
 @Channel("warnings-out")
 Emitter<WeatherWarning> emitter;
@@ -657,11 +683,42 @@ mp.messaging.incoming.warnings-in.connector=smallrye-kafka
 mp.messaging.incoming.warnings-in.topic=weather-warnings
 mp.messaging.incoming.warnings-in.auto.offset.reset=earliest
 mp.messaging.incoming.warnings-in.value.deserializer=com.redhat.smartcity.WeatherWarningDeserializer`
+      },
+      {
+        title: "3. Patrón Termostato (@Incoming + @Outgoing con if / null) vs Message<T> (DO378 Cap. 4)",
+        code: `// A. PATRÓN PROCESADOR DIRECTO (Termostato / AlertProcessor):
+// Si el método ya recibe un objeto y hace 'return' de otro objeto dentro de if/else,
+// NO uses Emitter ni Message<T>: usa @ApplicationScoped + @Incoming + @Outgoing.
+@ApplicationScoped
+public class ThermostatProcessor {
+
+    @Incoming("temperature-readings")
+    @Outgoing("thermostat-alerts")
+    public Alert evaluate(TemperatureReading reading) {
+        if (reading.celsius >= 30.0) {
+            return new Alert(reading.room, "COOLING_HIGH");
+        } else if (reading.celsius <= 15.0) {
+            return new Alert(reading.room, "HEATING_HIGH");
+        }
+        return null; // ¡Devolver null filtra el mensaje y NO emite nada al canal de salida!
+    }
+}
+
+// B. CONSUMO CON Message<T> (ej. consumeUserWasCreatedEvents del manual DO378):
+// Al envolver en Message<T>, el ack NO es automático: debes devolver CompletionStage<Void> y llamar ack().
+@Incoming("users-in")
+public CompletionStage<Void> consumeUserWasCreatedEvents(Message<UserEvent> message) {
+    UserEvent payload = message.getPayload();
+    Log.info("Usuario recibido: " + payload.name);
+    return message.ack();
+}`
       }
     ],
     examTraps: [
       "¡El error #1 en el examen con Kafka!: Tener un método @Incoming que llama a Panache (ej. Park.persist() o Park.find()) y olvidar ponerle @Blocking y @Transactional. Sin @Blocking falla con BlockingNotAllowedException; sin @Transactional falla con TransactionRequiredException.",
-      "No confundas el nombre del CANAL (el que pones en @Incoming(\"mi-canal\")) con el nombre del TOPIC de Kafka (mp.messaging.incoming.mi-canal.topic=nombre-topic). Si omites '.topic', Quarkus usa el nombre del canal como topic."
+      "No confundas el nombre del CANAL (el que pones en @Incoming(\"mi-canal\")) con el nombre del TOPIC de Kafka (mp.messaging.incoming.mi-canal.topic=nombre-topic). Si omites '.topic', Quarkus usa el nombre del canal como topic.",
+      "¡Error 'has no downstream' sin tocar application.properties!: Ocurre casi siempre por 2 motivos: 1) Pusiste el nombre del TOPIC de Kafka en @Outgoing(...) en vez del nombre del CANAL configurado en 'mp.messaging.outgoing.<canal>', o 2) Dejaste inyectado un @Channel / Emitter sobrante cuyo nombre no coincide con ningún canal saliente configurado.",
+      "Cómo elegir rápido el patrón en el examen (Termostato): si el método dado tiene 'if / else if' que hacen 'return' de un objeto (y NO retorna CompletionStage<Void> ni recibe Message<T>), usa @ApplicationScoped + @Incoming(\"...\") + @Outgoing(\"...\") con payload directo. Devolver 'null' descarta/filtra el evento sin enviarlo. Si recibes Message<T>, SIEMPRE debes devolver CompletionStage<Void> y terminar con 'return message.ack();'."
     ]
   }
 ];
